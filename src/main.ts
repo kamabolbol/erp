@@ -1,24 +1,52 @@
 /**
- * Main Entry Point: FP ERP System
- * Pure functional architecture with composition, pipelines, and monads
+ * Main Entry Point: DDD + FP ERP System
+ * 
+ * Architecture:
+ * - Domain Layer: Pure types, value objects, aggregates, events
+ * - Data Layer: Pure data providers
+ * - Logic Layer: Pure business logic functions
+ * - Application Layer: Use cases, commands, queries
+ * - FP Utilities: Monads, composition, pipelines
  */
-import { generateSalesReport } from './orchestration';
+
+import { createApplicationService } from './application';
+import { getAllProducts, getProductById } from './data/products';
+import { getAllOrders } from './data/orders';
+import { generateSalesReportUseCase } from './application/useCases';
 
 const main = (): void => {
-  console.log('🚀 === FP ERP SYSTEM (Functional Programming) ===\n');
+  console.log('🚀 === DDD + FP ERP SYSTEM ===\n');
 
-  // Generate sales report using pure FP pipeline
-  const reportResult = generateSalesReport();
+  // Create dependencies for application service
+  const appServiceDeps = {
+    getAllProducts,
+    getAllOrders,
+    getProductById,
+    generateReport: () =>
+      generateSalesReportUseCase({
+        getAllProducts,
+        getAllOrders,
+        getProductById,
+      }).map((result) => result.report),
+  };
 
-  // Fold over Result: handle both success and error cases
+  // Create application service
+  const appService = createApplicationService(appServiceDeps);
+
+  // Execute use case: Generate sales report
+  const reportResult = appService.generateSalesReport();
+
+  // Handle result with fold (pure error handling)
   reportResult.fold(
     (error) => {
-      // Error case
       console.error('❌ Error generating report:', error);
       process.exit(1);
     },
-    (report) => {
-      // Success case: display report
+    (data) => {
+      const report = data.report;
+      const events = data.events;
+
+      // Display report
       console.log('📊 Sales Report:\n');
       console.log(`  Total Revenue: $${report.totalRevenue.toLocaleString()}`);
       console.log(`  Total Orders: ${report.totalOrders}`);
@@ -39,10 +67,17 @@ const main = (): void => {
         console.log('  (None)');
       }
 
-      console.log('\n✅ Report generated successfully using pure FP patterns!');
+      // Display emitted events
+      console.log(`\n📋 Domain Events Emitted:`);
+      events.events.forEach((event, idx) => {
+        console.log(`  ${idx + 1}. ${event.type} @ ${event.timestamp.toISOString()}`);
+      });
+
+      console.log(
+        '\n✅ Report generated successfully using DDD + FP patterns!'
+      );
     }
   );
 };
 
-// Run the application
 main();

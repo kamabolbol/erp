@@ -1,21 +1,44 @@
 "use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
 /**
- * Main Entry Point: FP ERP System
- * Pure functional architecture with composition, pipelines, and monads
+ * Main Entry Point: DDD + FP ERP System
+ *
+ * Architecture:
+ * - Domain Layer: Pure types, value objects, aggregates, events
+ * - Data Layer: Pure data providers
+ * - Logic Layer: Pure business logic functions
+ * - Application Layer: Use cases, commands, queries
+ * - FP Utilities: Monads, composition, pipelines
  */
-const orchestration_1 = require("./orchestration");
+Object.defineProperty(exports, "__esModule", { value: true });
+const application_1 = require("./application");
+const products_1 = require("./data/products");
+const orders_1 = require("./data/orders");
+const useCases_1 = require("./application/useCases");
 const main = () => {
-    console.log('🚀 === FP ERP SYSTEM (Functional Programming) ===\n');
-    // Generate sales report using pure FP pipeline
-    const reportResult = (0, orchestration_1.generateSalesReport)();
-    // Fold over Result: handle both success and error cases
+    console.log('🚀 === DDD + FP ERP SYSTEM ===\n');
+    // Create dependencies for application service
+    const appServiceDeps = {
+        getAllProducts: products_1.getAllProducts,
+        getAllOrders: orders_1.getAllOrders,
+        getProductById: products_1.getProductById,
+        generateReport: () => (0, useCases_1.generateSalesReportUseCase)({
+            getAllProducts: products_1.getAllProducts,
+            getAllOrders: orders_1.getAllOrders,
+            getProductById: products_1.getProductById,
+        }).map((result) => result.report),
+    };
+    // Create application service
+    const appService = (0, application_1.createApplicationService)(appServiceDeps);
+    // Execute use case: Generate sales report
+    const reportResult = appService.generateSalesReport();
+    // Handle result with fold (pure error handling)
     reportResult.fold((error) => {
-        // Error case
         console.error('❌ Error generating report:', error);
         process.exit(1);
-    }, (report) => {
-        // Success case: display report
+    }, (data) => {
+        const report = data.report;
+        const events = data.events;
+        // Display report
         console.log('📊 Sales Report:\n');
         console.log(`  Total Revenue: $${report.totalRevenue.toLocaleString()}`);
         console.log(`  Total Orders: ${report.totalOrders}`);
@@ -34,9 +57,13 @@ const main = () => {
         else {
             console.log('  (None)');
         }
-        console.log('\n✅ Report generated successfully using pure FP patterns!');
+        // Display emitted events
+        console.log(`\n📋 Domain Events Emitted:`);
+        events.events.forEach((event, idx) => {
+            console.log(`  ${idx + 1}. ${event.type} @ ${event.timestamp.toISOString()}`);
+        });
+        console.log('\n✅ Report generated successfully using DDD + FP patterns!');
     });
 };
-// Run the application
 main();
 //# sourceMappingURL=main.js.map
